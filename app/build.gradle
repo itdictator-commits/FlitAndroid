@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.flit.arrowescape'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.flit.arrowescape"
+        minSdk 24          // Android 7.0+
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // Optional release signing: set these four values as environment variables
+    // (or GitHub Actions secrets) to produce a store-ready signed release APK/AAB.
+    def ks = System.getenv("FLIT_KEYSTORE_FILE")
+    signingConfigs {
+        if (ks) {
+            release {
+                storeFile file(ks)
+                storePassword System.getenv("FLIT_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("FLIT_KEY_ALIAS")
+                keyPassword System.getenv("FLIT_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // keep the web assets uncompressed-friendly and readable
+    androidResources {
+        noCompress 'woff2'
+    }
+}
