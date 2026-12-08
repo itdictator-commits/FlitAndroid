@@ -12,7 +12,7 @@ import android.webkit.WebViewClient;
 
 /**
  * Native shell for Flit. The whole game (engine, levels, bird, audio, saves) lives in
- * assets/index.html and runs fully offline inside a WebView.
+ * assets/index.html and runs fully offline inside a WebView (arrows, bird, levels, audio, saves).
  */
 public class MainActivity extends Activity {
 
@@ -25,13 +25,13 @@ public class MainActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         Window w = getWindow();
-        w.setStatusBarColor(Color.parseColor("#CFE3FF"));
-        w.setNavigationBarColor(Color.parseColor("#E8F2FF"));
+        w.setStatusBarColor(Color.parseColor("#F7F9FB"));
+        w.setNavigationBarColor(Color.parseColor("#F7F9FB"));
         // dark status-bar icons on the light sky background
         w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#E8F2FF"));
+        web.setBackgroundColor(Color.parseColor("#F7F9FB"));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -42,7 +42,9 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);                  // saves progress (localStorage)
         s.setMediaPlaybackRequiresUserGesture(false);  // sound effects + music
         s.setAllowFileAccess(true);
-        s.setTextZoom(100);                            // ignore system font scaling so the layout stays intact
+        // follow the phone's font-size setting (accessibility), capped at 130% so the board layout still fits
+        float fontScale = getResources().getConfiguration().fontScale;
+        s.setTextZoom(Math.max(100, Math.min(130, Math.round(fontScale * 100))));
         s.setSupportZoom(false);
 
         web.setWebViewClient(new WebViewClient());

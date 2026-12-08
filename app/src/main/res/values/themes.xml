@@ -2,7 +2,7 @@
 <resources>
     <style name="FlitTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sky</item>
-        <item name="android:statusBarColor">#CFE3FF</item>
+        <item name="android:statusBarColor">#F7F9FB</item>
         <item name="android:navigationBarColor">@color/sky</item>
     </style>
 </resources>

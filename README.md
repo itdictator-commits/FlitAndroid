@@ -65,8 +65,7 @@ Before each new release, raise `versionCode` (and `versionName`) in `app/build.g
 | File | Purpose |
 |---|---|
 | `MainActivity.java` | Full-screen WebView shell. Handles the back button, pausing when the app goes to the background, and saving state |
-| `assets/index.html` | The game: curved-arrow engine, level generator with solvability check, bird animations, UI, audio, saved progress |
-| `assets/fonts/` | Fredoka font, bundled so the app works offline (SIL Open Font License) |
+| `assets/index.html` | The game, with fonts (Boogaloo, Capriola, Source Code Pro — SIL Open Font License) and Material Symbols icons (Apache 2.0) built in so it works offline: curved-arrow engine, level generator with solvability check, bird animations, UI, audio, saved progress |
 | `res/mipmap-*` | App icons, including adaptive icons for Android 8+ |
 
 Back button: closes a dialog, pauses during a game, returns to the home screen, and exits the app
