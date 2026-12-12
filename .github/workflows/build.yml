@@ -1,0 +1,61 @@
+name: Build Flit
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_SIGNING_KEY: ${{ secrets.FLIT_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build test APK (install directly on a phone)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Build signed release for Google Play (.aab) and signed APK
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          FLIT_KEYSTORE_PASSWORD: ${{ secrets.FLIT_KEYSTORE_PASSWORD }}
+          FLIT_KEY_ALIAS: ${{ secrets.FLIT_KEY_ALIAS }}
+          FLIT_KEY_PASSWORD: ${{ secrets.FLIT_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.FLIT_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/flit-upload.jks"
+          export FLIT_KEYSTORE_FILE="$RUNNER_TEMP/flit-upload.jks"
+          ./gradlew --no-daemon bundleRelease assembleRelease
+          rm -f "$RUNNER_TEMP/flit-upload.jks"
+
+      - name: Collect files
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk out/Flit-test.apk
+          if [ -f app/build/outputs/bundle/release/app-release.aab ]; then cp app/build/outputs/bundle/release/app-release.aab out/Flit-release.aab; fi
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then cp app/build/outputs/apk/release/app-release.apk out/Flit-release.apk; fi
+          {
+            echo "## Flit build"
+            echo ""
+            if [ -f out/Flit-release.aab ]; then
+              echo "- **Flit-release.aab**: upload this to Google Play Console"
+              echo "- **Flit-release.apk**: signed APK to install on your own phone"
+            else
+              echo "- Signing secrets are not set, so only the test APK was built. Add the 4 FLIT_ secrets to get the Google Play .aab."
+            fi
+            echo "- **Flit-test.apk**: test build to install directly on a phone"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Flit-build
+          path: out/
