@@ -63,7 +63,7 @@ h1,h2,h3{margin:0;font-weight:400}
 #home .top .grow{flex:1}
 .star-ic{color:var(--gold)}
 #home .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 16px 18px;gap:6px;text-align:center;position:relative;overflow:hidden;min-height:0}
-#home .art{position:relative;width:min(70vw,260px);aspect-ratio:1;flex:none;max-height:42vh}
+#home .art{position:relative;width:min(70vw,260px,30vh);aspect-ratio:1;flex:none}
 #home .art svg,#home .art canvas{position:absolute;inset:0;width:100%;height:100%}
 #home .hero.card{background:#FFFFFF;border-color:rgba(197,198,207,.4)}
 #home h1{font:400 44px/48px var(--fd);letter-spacing:.25px;color:#15294B}
@@ -459,6 +459,7 @@ const STAR_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8
 const RANGES=()=>[[1,5],[6,10],[11,40],[41,Math.max(80,Store.d.unlocked+10)]];
 
 let screen='home',G=null,lastT=performance.now(),levelsTier=0;
+if(Store.d&&'test' in Store.d){delete Store.d.test;Store.save()} // clear the retired Test mode setting from older saves
 
 /* ---------- screens ---------- */
 function show(id){screen=id;document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
@@ -512,10 +513,14 @@ function startLevel(n,daily){
   const tier=E.TIERS[lv.tier];
   if(daily){const ds=new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});$('lvTitle').textContent='Daily';$('caption').textContent='Daily Challenge · '+ds+' · '+tier.name}
   else{const [a,b]=RANGES()[lv.tier];$('lvTitle').textContent='Level '+n;$('caption').textContent=tier.name+' · Stage '+(n-a+1)+(lv.tier===3?'':' of '+(b-a+1))}
-  $('hearts').innerHTML=HEART+HEART+HEART;
+  setCaption();$('hearts').innerHTML=HEART+HEART+HEART;
   ['pauseM','winM','overM','settingsM','restartM'].forEach(m=>modal(m,false));
   updateHud();show('game');$('boardMsg').textContent='Tap clear curved arrows to free Pip'}
 
+function setCaption(){if(!G)return;const lv=G.lv,tier=E.TIERS[lv.tier];let c;
+  if(G.daily)c='Daily Challenge · '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+tier.name;
+  else{const [a,b]=RANGES()[lv.tier];c=tier.name+' · Stage '+(G.n-a+1)+(lv.tier===3?'':' of '+(b-a+1))}
+  $('caption').textContent=c}
 function updateHud(){const tot=G.lv.arrows.length,left=G.alive.size,done=tot-left;
   $('progTxt').textContent=done+' / '+tot;$('barFill').style.transform='scaleX('+Math.max(.04,done/tot)+')';
   $('hintCount').textContent=Store.d.hints;$('hintBtn').setAttribute('aria-label','Hint, '+Store.d.hints+' left');$('undoBtn').disabled=!G.stack.length;
@@ -619,7 +624,8 @@ function win(){const st=stars(),d=Store.d,secs=Math.round((performance.now()-G.t
     $('kTime').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('kMoves').textContent=G.moves;$('kMiss').textContent=G.mistakes;
     $('winStars').innerHTML='<span class="ms" aria-hidden="true">star</span>'.repeat(3);$('winStars').setAttribute('aria-label',st+' of 3 stars');
     $('nextTxt').textContent=G.daily?'Back to Levels':'Next Level';$('replayBtn').setAttribute('aria-label',G.daily?'Replay Daily Challenge':'Replay Level '+G.n);
-    modal('winM',true);[...$('winStars').children].forEach((s,i)=>i<st&&setTimeout(()=>{s.classList.add('on');Sound.tone(880+i*220,.18,'triangle',.15);buzz(15)},250+i*260))},1150)}
+    modal('winM',true);
+    [...$('winStars').children].forEach((s,i)=>i<st&&setTimeout(()=>{s.classList.add('on');Sound.tone(880+i*220,.18,'triangle',.15);buzz(15)},250+i*260))},1150)}
 function gameOver(){Sound.tone(392,.3,'triangle',.15);Sound.tone(311,.5,'triangle',.15,Sound.ctx&&Sound.ctx.currentTime+.25);modal('overM',true)}
 function pause(){if(!G||G.state!=='play')return;G.state='paused';modal('pauseM',true);Sound.stopMusic()}
 function resume(){modal('pauseM',false);if(G&&G.state==='paused'){G.state='play';G.lastAct=performance.now()}if(Store.d.music)Sound.startMusic()}

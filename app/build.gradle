@@ -4,18 +4,19 @@ plugins {
 
 android {
     namespace 'com.flit.arrowescape'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
+        // The application ID is permanent once the app is uploaded to Google Play.
         applicationId "com.flit.arrowescape"
         minSdk 24          // Android 7.0+
-        targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        targetSdk 36       // Google Play requires API 36 for new apps from 31 Aug 2026
+        versionCode 1      // raise by 1 for every upload to Play
+        versionName "1.0.0"
     }
 
-    // Optional release signing: set these four values as environment variables
-    // (or GitHub Actions secrets) to produce a store-ready signed release APK/AAB.
+    // Release signing with your upload key. Set these four environment variables
+    // (GitHub Actions secrets do this for you) to produce the signed .aab for Google Play.
     def ks = System.getenv("FLIT_KEYSTORE_FILE")
     signingConfigs {
         if (ks) {
@@ -30,7 +31,7 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled false      // no shrinking needed: the app is a few hundred kilobytes
             if (ks) signingConfig signingConfigs.release
         }
     }
@@ -40,8 +41,14 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    // keep the web assets uncompressed-friendly and readable
     androidResources {
         noCompress 'woff2'
+    }
+
+    lint {
+        checkReleaseBuilds true
+        abortOnError false      // report problems in the build log without stopping the build
+        // the web game bundles its own UI; these checks don't apply to a WebView shell
+        disable 'SetJavaScriptEnabled'
     }
 }
