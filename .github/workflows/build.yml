@@ -8,8 +8,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      HAS_SIGNING_KEY: ${{ secrets.FLIT_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -20,42 +18,73 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build test APK (install directly on a phone)
+      # Looks for the 4 signing secrets and reports which ones are missing (values are never shown).
+      - name: Check signing secrets
+        id: keys
+        env:
+          KS_B64: ${{ secrets.FLIT_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.FLIT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FLIT_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.FLIT_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$KS_B64" ]    && missing="$missing FLIT_KEYSTORE_BASE64"
+          [ -z "$KS_PASS" ]   && missing="$missing FLIT_KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing FLIT_KEY_ALIAS"
+          [ -z "$KEY_PASS" ]  && missing="$missing FLIT_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=No Google Play build::These repository secrets were not found:$missing. Add them under Settings > Secrets and variables > Actions > Repository secrets (not Variables or Environments), then run again."
+            {
+              echo "## Signing secrets not found"
+              echo "Missing:$missing"
+              echo ""
+              echo "Add them under **Settings → Secrets and variables → Actions → Repository secrets** (the *Secrets* tab, not *Variables*), with these exact names, then run the workflow again."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # decode the key; ignore stray spaces/line breaks from copy-paste
+          printf '%s' "$KS_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/flit-upload.jks" || { echo "::error title=Key not readable::FLIT_KEYSTORE_BASE64 is not valid. Paste the whole contents of FLIT_KEYSTORE_BASE64.txt again."; exit 1; }
+          # confirm the password and alias open the key before building
+          if ! keytool -list -keystore "$RUNNER_TEMP/flit-upload.jks" -storepass "$KS_PASS" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error title=Key password or alias wrong::The key file was found, but FLIT_KEYSTORE_PASSWORD or FLIT_KEY_ALIAS does not match it. Copy them again from KEY-DETAILS.txt (no spaces before or after)."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "Signing key found and opened successfully."
+
+      - name: Build test APK
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
       - name: Build signed release for Google Play (.aab) and signed APK
-        if: env.HAS_SIGNING_KEY == 'true'
+        if: steps.keys.outputs.ready == 'true'
         env:
           FLIT_KEYSTORE_PASSWORD: ${{ secrets.FLIT_KEYSTORE_PASSWORD }}
           FLIT_KEY_ALIAS: ${{ secrets.FLIT_KEY_ALIAS }}
           FLIT_KEY_PASSWORD: ${{ secrets.FLIT_KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.FLIT_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/flit-upload.jks"
           export FLIT_KEYSTORE_FILE="$RUNNER_TEMP/flit-upload.jks"
           ./gradlew --no-daemon bundleRelease assembleRelease
-          rm -f "$RUNNER_TEMP/flit-upload.jks"
 
       - name: Collect files
+        if: always()
         run: |
+          rm -f "$RUNNER_TEMP/flit-upload.jks"
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/Flit-test.apk
-          if [ -f app/build/outputs/bundle/release/app-release.aab ]; then cp app/build/outputs/bundle/release/app-release.aab out/Flit-release.aab; fi
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then cp app/build/outputs/apk/release/app-release.apk out/Flit-release.apk; fi
+          [ -f app/build/outputs/apk/debug/app-debug.apk ] && cp app/build/outputs/apk/debug/app-debug.apk out/Flit-test.apk
+          [ -f app/build/outputs/bundle/release/app-release.aab ] && cp app/build/outputs/bundle/release/app-release.aab out/Flit-release.aab
+          [ -f app/build/outputs/apk/release/app-release.apk ] && cp app/build/outputs/apk/release/app-release.apk out/Flit-release.apk
           {
-            echo "## Flit build"
-            echo ""
-            if [ -f out/Flit-release.aab ]; then
-              echo "- **Flit-release.aab**: upload this to Google Play Console"
-              echo "- **Flit-release.apk**: signed APK to install on your own phone"
-            else
-              echo "- Signing secrets are not set, so only the test APK was built. Add the 4 FLIT_ secrets to get the Google Play .aab."
-            fi
-            echo "- **Flit-test.apk**: test build to install directly on a phone"
+            echo "## Flit build files"
+            for f in out/*; do echo "- $(basename "$f")"; done
+            [ -f out/Flit-release.aab ] && echo "" && echo "Upload **Flit-release.aab** to Google Play Console."
           } >> "$GITHUB_STEP_SUMMARY"
+          ls -la out
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Flit-build
           path: out/
